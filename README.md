@@ -44,9 +44,9 @@ Django на PostgreSQL и тесты React. После успешных тест
 `kittygram_backend`, `kittygram_frontend` и `kittygram_gateway` с тегами
 `latest` и SHA коммита, затем отправляет уведомление в Telegram.
 
-В настройках GitHub Actions установите переменную `DOCKERHUB_USERNAME` и
-секреты `DOCKERHUB_TOKEN`, `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`.
-Сборка и публикация запускаются после настройки имени и токена Docker Hub.
+Образы публикуются в аккаунте Docker Hub `n1ks1`. Для этого добавьте в
+GitHub Actions секрет `DOCKERHUB_TOKEN`, для уведомлений —
+`TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`.
 Для прогона проверок эти настройки не нужны.
 Токену Docker Hub нужен доступ для записи образов. Для уведомлений начните
 диалог со своим ботом или добавьте его в выбранный чат. Файл
