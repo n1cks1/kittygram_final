@@ -76,6 +76,15 @@ location / {
 }
 ```
 
+Для совместного запуска с Taski используйте
+[`deploy/nginx/sprint.conf.example`](deploy/nginx/sprint.conf.example).
+Замените оба домена, направьте их DNS-записи на один Linux-сервер и добавьте
+соответствующий домен в `DJANGO_ALLOWED_HOSTS` каждого проекта. Порты
+контейнеров остаются локальными для сервера: Taski слушает 8000, Kittygram
+9000. После установки конфига проверьте его командой `sudo nginx -t`,
+перезагрузите Nginx и выпустите сертификаты для обоих доменов через Certbot.
+Когда оба сайта откроются по HTTPS, укажите их адреса в `tests.yml`.
+
 Для автоматического обновления сервера включите переменную
 `KITTYGRAM_DEPLOY_ENABLED=true`. Задайте переменные `SSH_HOST`, `SSH_USER`
 и секреты `SSH_KEY`, `SSH_KNOWN_HOSTS`. В `SSH_KNOWN_HOSTS` должна быть
