@@ -1,26 +1,84 @@
-#  Как работать с репозиторием финального задания
+# Kittygram
 
-## Что нужно сделать
+Kittygram — сайт для публикации фотографий котиков и их достижений. React
+работает с API Django, PostgreSQL хранит записи, а Nginx отдаёт сайт, статику
+админки и загруженные изображения.
 
-Настроить запуск проекта Kittygram в контейнерах и CI/CD с помощью GitHub Actions
+## Локальный запуск
 
-## Как проверить работу с помощью автотестов
+1. Скопируйте `.env.example` в `.env`.
+2. Задайте в `.env` случайные значения `POSTGRES_PASSWORD` и `DJANGO_SECRET_KEY`.
+3. Соберите и запустите контейнеры.
 
-В корне репозитория создайте файл tests.yml со следующим содержимым:
-```yaml
-repo_owner: ваш_логин_на_гитхабе
-kittygram_domain: полная ссылка (https://доменное_имя) на ваш проект Kittygram
-taski_domain: полная ссылка (https://доменное_имя) на ваш проект Taski
-dockerhub_username: ваш_логин_на_докерхабе
+```bash
+docker compose up --build --wait
 ```
 
-Скопируйте содержимое файла `.github/workflows/main.yml` в файл `kittygram_workflow.yml` в корневой директории проекта.
+Сайт доступен на `http://localhost:9000/`, админка — на
+`http://localhost:9000/admin/`. Для входа в админку создайте пользователя
+командой `docker compose exec backend python manage.py createsuperuser`.
+Миграции и сборка статики Django выполняются при старте бэкенда.
 
-Для локального запуска тестов создайте виртуальное окружение, установите в него зависимости из backend/requirements.txt и запустите в корневой директории проекта `pytest`.
+Локальные тесты и проверка GitHub Actions:
 
-## Чек-лист для проверки перед отправкой задания
+```bash
+python3.10 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt ruff
+ruff check --select E,F --line-length 79 --extend-exclude migrations backend
+python backend/manage.py test cats
+cd frontend
+npm ci
+CI=true npm test -- --watchAll=false --runInBand
+```
 
-- Проект Taski доступен по доменному имени, указанному в `tests.yml`.
-- Проект Kittygram доступен по доменному имени, указанному в `tests.yml`.
-- Пуш в ветку main запускает тестирование и деплой Kittygram, а после успешного деплоя вам приходит сообщение в телеграм.
-- В корне проекта есть файл `kittygram_workflow.yml`.
+Для отдельного набора тестов Практикума скопируйте `tests.yml.example` в
+`tests.yml`, заполните актуальные HTTPS-адреса Kittygram и Taski и укажите имя
+аккаунта Docker Hub. Запустите `python -m pytest` из корня проекта.
+Оба сайта должны быть доступны на одном сервере, а образы — публичны.
+
+## GitHub Actions
+
+При пуше в `main` workflow проверяет Python-код с Ruff, запускает тесты
+Django на PostgreSQL и тесты React. После успешных тестов публикует образы
+`kittygram_backend`, `kittygram_frontend` и `kittygram_gateway` с тегами
+`latest` и SHA коммита, затем отправляет уведомление в Telegram.
+
+В настройках GitHub Actions установите переменную `DOCKERHUB_USERNAME` и
+секреты `DOCKERHUB_TOKEN`, `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`.
+Пока переменная `DOCKERHUB_USERNAME` не задана, запускаются только проверки.
+Токену Docker Hub нужен доступ для записи образов. Для уведомлений начните
+диалог со своим ботом или добавьте его в выбранный чат. Файл
+`kittygram_workflow.yml` в корне — копия рабочего workflow для проверки.
+
+## Развёртывание
+
+На сервере с Docker Compose подготовьте каталог `~/kittygram` с
+`docker-compose.production.yml` и отдельным `.env`. В `.env` укажите имя
+Docker Hub, пароль базы, ключ Django и домен Kittygram в
+`DJANGO_ALLOWED_HOSTS`. Сервисы обновляются командами:
+
+```bash
+docker compose -f docker-compose.production.yml pull
+docker compose -f docker-compose.production.yml up -d --wait
+```
+
+В существующем Nginx добавьте отдельный HTTPS-виртуальный хост для домена
+Kittygram. После настройки сертификата направьте его запросы в gateway,
+сохранив исходный хост и протокол:
+
+```nginx
+location / {
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_pass http://127.0.0.1:9000;
+}
+```
+
+Для автоматического обновления сервера включите переменную
+`KITTYGRAM_DEPLOY_ENABLED=true`. Задайте переменные `SSH_HOST`, `SSH_USER`
+и секреты `SSH_KEY`, `SSH_KNOWN_HOSTS`. В `SSH_KNOWN_HOSTS` должна быть
+проверенная запись с публичным ключом хоста. Пользователю SSH нужен доступ к
+каталогу `~/kittygram` и Docker Compose. Workflow копирует production-конфиг
+и запускает образы с тегом SHA проверенного коммита.

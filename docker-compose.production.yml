@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:13
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/kittygram_backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DJANGO_STATIC_ROOT: /static/backend
+    volumes:
+      - static:/static
+      - media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/admin/login/', timeout=2).close()"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/kittygram_frontend:${IMAGE_TAG:-latest}
+    volumes:
+      - static:/static
+
+  gateway:
+    restart: unless-stopped
+    image: ${DOCKERHUB_USERNAME:?Set DOCKERHUB_USERNAME}/kittygram_gateway:${IMAGE_TAG:-latest}
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${KITTYGRAM_PORT:-9000}:80"
+    volumes:
+      - static:/static:ro
+      - media:/media:ro
+
+volumes:
+  pg_data:
+  static:
+  media:
